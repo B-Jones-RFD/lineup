@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": [".", "../src"],
+  // floor/ type-checks the built package with the oldest supported TypeScript
+  // (pnpm run check:types-floor). It needs dist/, and lint runs before a build.
+  // src/globals.d.ts, where a package has one, declares narrow web globals for
+  // src/ alone; here @types/node provides the full ones, and both would clash.
+  "exclude": ["floor", "../src/globals.d.ts"]
+}

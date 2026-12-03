@@ -1,0 +1,9 @@
+{
+  // src/ only. Used by tsdown, by `pnpm lint` and by the editor.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // No Node types: the compiler rejects Node APIs in src/.
+    "types": []
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,27 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Matches minimumReleaseAge in pnpm-workspace.yaml, so no pull request asks
+    # for a version pnpm would refuse to install.
+    cooldown:
+      default-days: 1
+    groups:
+      dev-dependencies:
+        dependency-type: development
+    ignore:
+      # @types/node should track the lowest supported Node major (see "engines").
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # TypeScript majors change compiler defaults/APIs; bump deliberately.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # typescript-floor is the oldest TypeScript inside the two-year window,
+      # moved forward by hand at least once a year.
+      - dependency-name: typescript-floor
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

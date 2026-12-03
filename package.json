@@ -1,0 +1,84 @@
+{
+  "name": "@b-jones-rfd/lineup",
+  "version": "0.1.0",
+  "description": "An in-process task queue that tracks each task by id: concurrency limits, one task per key, cancellation, status events, and series or parallel groups.",
+  "private": false,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "dev": "vitest --project node",
+    "test": "vitest run --project node",
+    "build": "tsdown",
+    "lint": "tsc -p . && tsc -p tests && tsc -p examples",
+    "ci": "pnpm run lint && pnpm run test && pnpm run build && pnpm run check:package && pnpm run check:types-floor",
+    "release": "pnpm run build && changeset publish",
+    "check:package": "publint && pnpm pack --out node_modules/.cache/attw/package.tgz && attw node_modules/.cache/attw/package.tgz --profile esm-only",
+    "check:types-floor": "node node_modules/typescript-floor/bin/tsc -p tests/floor",
+    "docs": "typedoc",
+    "test:browser": "vitest run --project 'browser*'"
+  },
+  "keywords": [
+    "task",
+    "queue",
+    "concurrency",
+    "cancel",
+    "abort",
+    "progress",
+    "series",
+    "parallel",
+    "job-runner",
+    "typescript"
+  ],
+  "author": "B-Jones-RFD",
+  "license": "MIT",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^11.28.11",
+      "onFail": "download"
+    }
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/B-Jones-RFD/lineup.git"
+  },
+  "homepage": "https://github.com/B-Jones-RFD/lineup#readme",
+  "bugs": {
+    "url": "https://github.com/B-Jones-RFD/lineup/issues"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@changesets/cli": "^3.0.3",
+    "@types/node": "^22.0.0",
+    "@vitest/browser-playwright": "5.1.2",
+    "fast-check": "^4.10.1",
+    "playwright": "^1.65.1",
+    "prettier": "^3.9.10",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.0",
+    "typedoc": "^0.28.20",
+    "typescript": "^6.0.2",
+    "typescript-floor": "npm:typescript@~5.8.0",
+    "unrun": "^0.3.1",
+    "vite": "^8.3.3",
+    "vitest": "5.1.2"
+  }
+}

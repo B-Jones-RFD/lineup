@@ -1,0 +1,18 @@
+{
+  // A caller's view of the built package: run with the oldest supported
+  // TypeScript (typescript-floor). Standalone, so nothing from the package's own
+  // settings leaks in, and skipLibCheck is off so the published .d.ts is checked.
+  "compilerOptions": {
+    // Published types may name a web global such as AbortSignal, which a caller
+    // gets from DOM in a browser or from @types/node on Node. DOM stands in for
+    // either; without it a package that names one fails this check.
+    "lib": ["ES2022", "DOM"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": false,
+    "types": []
+  },
+  "include": ["index.ts"]
+}

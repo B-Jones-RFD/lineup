@@ -1,0 +1,14 @@
+{
+  // Shared by tsconfig.json (src), tests/tsconfig.json and examples/tsconfig.json.
+  // Each of those sets "types" for its own folder.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true
+  }
+}

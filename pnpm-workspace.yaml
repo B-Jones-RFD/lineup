@@ -1,0 +1,9 @@
+# changeset publish passes --no-git-checks; this keeps a local pnpm publish the same.
+gitChecks: false
+# Install no version published less than a day ago (minutes), so a malicious
+# release has time to be caught. Dependabot's cooldown matches it.
+minimumReleaseAge: 1440
+# Dependencies whose install scripts may run. Add one only when an install
+# needs it, and say which package pulls it in.
+allowBuilds:
+  esbuild: true # vite, through vitest
