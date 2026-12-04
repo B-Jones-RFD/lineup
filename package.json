@@ -1,6 +1,6 @@
 {
   "name": "@b-jones-rfd/lineup",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "An in-process task queue that tracks each task by id: concurrency limits, one task per key, cancellation, status events, and series or parallel groups.",
   "private": false,
   "type": "module",
