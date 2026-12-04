@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createLineup } from '../src/index.js'
 import type { TaskContext } from '../src/index.js'
-import { deferred, flush, record } from './test-utils.js'
+import { deferred, flush, record, untilAborted } from './test-utils.js'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -344,6 +344,103 @@ describe('look-up', () => {
     const lineup = createLineup({ retainSettled: 0 })
     await lineup.add({ id: 'a', run: () => undefined }).done
     expect(lineup.get('a')).toBeUndefined()
+  })
+})
+
+describe('attempts and priority', () => {
+  it('shows no attempt, no retry time and priority 0 on a waiting task', () => {
+    const lineup = createLineup()
+    lineup.add({ id: 'w', run: () => undefined })
+    expect(lineup.get('w')).toMatchObject({
+      status: 'queued',
+      attempt: undefined,
+      retryAt: undefined,
+      priority: 0,
+    })
+  })
+
+  it('counts the first attempt as 1, in the context and on the snapshot', async () => {
+    const lineup = createLineup()
+    let attempt: number | undefined
+    const gate = deferred()
+    const handle = lineup.add({
+      id: 'r',
+      run: (context) => {
+        attempt = context.attempt
+        return gate.promise
+      },
+    })
+    await flush()
+    expect(attempt).toBe(1)
+    expect(lineup.get('r')).toMatchObject({
+      status: 'running',
+      attempt: 1,
+      retryAt: undefined,
+    })
+
+    gate.resolve()
+    await handle.done
+    expect(lineup.get('r')).toMatchObject({
+      status: 'succeeded',
+      attempt: 1,
+      retryAt: undefined,
+    })
+  })
+
+  it("shows a spec's priority on the task's snapshots", async () => {
+    const lineup = createLineup()
+    const { events } = record(lineup)
+    const handle = lineup.add({ id: 'p', priority: 5, run: () => undefined })
+    expect(lineup.get('p')?.priority).toBe(5)
+    await handle.done
+    expect(events.map((event) => event.task.priority)).toEqual([5, 5, 5])
+  })
+})
+
+describe('without retry or timeout options', () => {
+  it('sends queued, started, progress and settled once for a task that succeeds', async () => {
+    const lineup = createLineup<number>()
+    const { log } = record(lineup)
+    const handle = lineup.add({
+      id: 't',
+      run: ({ report }) => {
+        report(50)
+        return 'ok'
+      },
+    })
+    expect(await handle.done).toEqual({ status: 'succeeded', value: 'ok' })
+    expect(log).toEqual(['queued:t', 'started:t', 'progress:t:50', 'settled:t'])
+  })
+
+  it('makes one attempt and sends no retrying for a task that fails', async () => {
+    const lineup = createLineup()
+    const { log } = record(lineup)
+    const error = new Error('boom')
+    const run = vi.fn(() => {
+      throw error
+    })
+    const handle = lineup.add({ id: 't', run })
+    expect(await handle.done).toEqual({ status: 'failed', error })
+    await flush()
+    expect(run).toHaveBeenCalledOnce()
+    expect(log).toEqual(['queued:t', 'started:t', 'settled:t'])
+    expect(lineup.get('t')?.attempt).toBe(1)
+  })
+
+  it('makes one attempt and sends no retrying for a task cancelled while it runs', async () => {
+    const lineup = createLineup()
+    const { log } = record(lineup)
+    const run = vi.fn(untilAborted)
+    const handle = lineup.add({ id: 't', run })
+    await flush()
+    lineup.cancel('t')
+    expect(await handle.done).toMatchObject({
+      status: 'cancelled',
+      started: true,
+    })
+    await flush()
+    expect(run).toHaveBeenCalledOnce()
+    expect(log).toEqual(['queued:t', 'started:t', 'settled:t'])
   })
 })
 

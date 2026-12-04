@@ -100,6 +100,12 @@ export type GroupRun<P, M> = {
     groupId: string,
     id: string
   ) => TaskHandle<unknown>
+  /**
+   * Whether the lineup takes no more work from groups: it was closed with
+   * `cancelWaiting`, or its deadline passed. The group then adds no more
+   * specs, and those not yet added are skipped.
+   */
+  readonly isStopped: () => boolean
   /** Called once, when the group settles, so the lineup frees its id. */
   readonly onSettled: () => void
 }
@@ -110,7 +116,16 @@ export type GroupRun<P, M> = {
  * every spec has an outcome.
  */
 export function runGroup<P, M>(run: GroupRun<P, M>): GroupHandle {
-  const { id, specs, ids, width, stopOnFailure, enqueue, onSettled } = run
+  const {
+    id,
+    specs,
+    ids,
+    width,
+    stopOnFailure,
+    enqueue,
+    isStopped,
+    onSettled,
+  } = run
   const outcomes: GroupTaskOutcome[] = []
   let next = 0
   let unsettled = 0
@@ -148,9 +163,17 @@ export function runGroup<P, M>(run: GroupRun<P, M>): GroupHandle {
   }
 
   // Each later spec is added from the settling task's callback, so it joins
-  // the end of the lineup's queue rather than jumping ahead of other work.
+  // the lineup's queue as any new task does, behind waiting work of equal or
+  // higher priority, rather than jumping ahead of it.
   const fill = (): void => {
     while (!stopped && unsettled < width && next < specs.length) {
+      // Asked each time, not once: the lineup can stop groups from a
+      // listener while this loop is adding specs. A group stopped this way
+      // is not cancelled, so it settles as `failed`.
+      if (isStopped()) {
+        stopped = true
+        break
+      }
       const index = next++
       const spec = specs[index] as TaskSpec<P, M, unknown>
       // Counted before it is added: adding sends `queued` to listeners, and

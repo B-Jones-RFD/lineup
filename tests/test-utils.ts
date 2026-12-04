@@ -1,8 +1,23 @@
+import { vi } from 'vitest'
 import type { Lineup, LineupEvent } from '../src/index.js'
 
 /** Wait until every pending microtask, and the promise callbacks it queues, has run. */
 export const flush = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 0))
+
+// Kept from before any test fakes the timers, so `tick` can still wait for a
+// real macrotask.
+const realSetTimeout = globalThis.setTimeout
+
+/**
+ * Under `vi.useFakeTimers()`, where `flush` would wait forever: advance the
+ * fake clock by `ms`, running the timers that come due, then wait for a real
+ * macrotask, so the promise callbacks those timers queue have all run.
+ */
+export const tick = async (ms = 0): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(ms)
+  await new Promise<void>((resolve) => realSetTimeout(resolve, 0))
+}
 
 export type Deferred<A> = {
   readonly promise: Promise<A>

@@ -674,3 +674,135 @@ describe('review fixes', () => {
     expect(lineup.get('shared')).toBeUndefined()
   })
 })
+
+describe('closing the lineup', () => {
+  it('lets a group created before close keep adding its specs', async () => {
+    const lineup = createLineup()
+    const first = deferred()
+    const group = lineup.group({ mode: 'series' }, [
+      { run: () => first.promise },
+      { run: () => 'second' },
+      { run: () => 'third' },
+    ])
+    await flush()
+    const closing = lineup.close()
+    first.resolve()
+    expect(await group.done).toEqual({
+      status: 'succeeded',
+      outcomes: [
+        { status: 'succeeded', value: undefined },
+        { status: 'succeeded', value: 'second' },
+        { status: 'succeeded', value: 'third' },
+      ],
+    })
+    await closing
+  })
+
+  it('skips the specs a series group never added when close cancels waiting tasks', async () => {
+    const lineup = createLineup()
+    const first = deferred()
+    const later = vi.fn()
+    const group = lineup.group({ mode: 'series' }, [
+      { run: () => first.promise },
+      { run: later },
+      { run: later },
+    ])
+    await flush()
+    const closing = lineup.close({ cancelWaiting: true })
+    first.resolve()
+    expect(await group.done).toEqual({
+      status: 'failed',
+      outcomes: [
+        { status: 'succeeded', value: undefined },
+        { status: 'skipped' },
+        { status: 'skipped' },
+      ],
+    })
+    await closing
+    expect(later).not.toHaveBeenCalled()
+  })
+
+  it('cancels the waiting tasks of a parallel group and skips the specs it never added', async () => {
+    const lineup = createLineup()
+    const first = deferred()
+    const later = vi.fn()
+    const group = lineup.group({ id: 'g', mode: 'parallel', limit: 2 }, [
+      { run: () => first.promise },
+      { run: later },
+      { run: later },
+    ])
+    await flush()
+    expect(lineup.get('g:0')?.status).toBe('running')
+    expect(lineup.get('g:1')?.status).toBe('queued')
+
+    const closing = lineup.close({ cancelWaiting: true })
+    first.resolve()
+    const { status, outcomes } = await group.done
+    expect(status).toBe('failed')
+    expect(outcomes[0]).toEqual({ status: 'succeeded', value: undefined })
+    expect(outcomes[1]).toMatchObject({ status: 'cancelled', started: false })
+    expect(outcomes[2]).toEqual({ status: 'skipped' })
+    await closing
+    expect(later).not.toHaveBeenCalled()
+  })
+
+  it("stops a group at close's deadline, skipping the specs it never added", async () => {
+    const lineup = createLineup()
+    const later = vi.fn()
+    const group = lineup.group({ id: 'g', mode: 'series' }, [
+      { run: untilAborted },
+      { run: later },
+    ])
+    await flush()
+    await lineup.close({ abortAfterMs: 0 })
+    const { status, outcomes } = await group.done
+    expect(status).toBe('failed')
+    expect(outcomes[0]).toMatchObject({ status: 'cancelled', started: true })
+    expect(outcomes[1]).toEqual({ status: 'skipped' })
+    expect(lineup.get('g:1')).toBeUndefined()
+    expect(later).not.toHaveBeenCalled()
+  })
+})
+
+describe('groups and retries', () => {
+  it("sees only a task's final outcome, so a task that fails and then succeeds doesn't stop the group", async () => {
+    const lineup = createLineup()
+    let calls = 0
+    const group = lineup.group({ mode: 'series', onFailure: 'stop' }, [
+      {
+        retry: { retries: 1, delayMs: 0 },
+        run: () => {
+          calls++
+          if (calls === 1) throw new Error('first attempt')
+          return 'retried'
+        },
+      },
+      { run: () => 'second' },
+    ])
+    expect(await group.done).toEqual({
+      status: 'succeeded',
+      outcomes: [
+        { status: 'succeeded', value: 'retried' },
+        { status: 'succeeded', value: 'second' },
+      ],
+    })
+    expect(calls).toBe(2)
+  })
+
+  it("stops an 'onFailure: stop' group only once a task's retries run out", async () => {
+    const lineup = createLineup()
+    const error = new Error('every attempt')
+    const run = vi.fn((): never => {
+      throw error
+    })
+    const group = lineup.group({ mode: 'series', onFailure: 'stop' }, [
+      { retry: { retries: 2, delayMs: 0 }, run },
+      { run: () => 'never' },
+    ])
+    expect(await group.done).toEqual({
+      status: 'failed',
+      outcomes: [{ status: 'failed', error }, { status: 'skipped' }],
+    })
+    expect(run).toHaveBeenCalledTimes(3)
+  })
+})

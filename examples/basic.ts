@@ -16,12 +16,16 @@ const lineup = createLineup<number, Meta>({ concurrency: 2 })
 
 lineup.subscribe((event) => {
   const { id, meta } = event.task
+  // These imports set no retry policy, so `retrying` never comes here; a
+  // listener that switches on every type still handles it.
   const detail =
     event.type === 'progress'
       ? `${event.progress}%`
-      : event.type === 'settled'
-        ? event.outcome.status
-        : ''
+      : event.type === 'retrying'
+        ? `in ${event.retryAt - Date.now()} ms`
+        : event.type === 'settled'
+          ? event.outcome.status
+          : ''
   console.log(`${event.type.padEnd(8)} ${id} (${meta?.customer}) ${detail}`)
 })
 

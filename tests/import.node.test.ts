@@ -63,7 +63,7 @@ describe('importing the package', () => {
     expect(Object.getOwnPropertyNames(globalThis).sort()).toEqual(names)
     vi.restoreAllMocks()
     expect(descriptors()).toEqual(before)
-    expect(Object.keys(lineup)).toEqual(['createLineup'])
+    expect(Object.keys(lineup)).toEqual(['backoff', 'createLineup'])
   })
 
   it('schedules nothing when a lineup is created, only when a task is added', async () => {
@@ -78,5 +78,22 @@ describe('importing the package', () => {
     await lineup.add({ run: () => undefined }).done
     await flush()
     expect(fromSrc).toContain('queueMicrotask')
+  })
+
+  it('starts no timer for retry or timeout options, only for an attempt with a timeout', async () => {
+    vi.resetModules()
+    const { backoff, createLineup } = await import('../src/index.js')
+    const fromSrc = watchGlobals()
+
+    const lineup = createLineup({
+      retry: { retries: 2, delayMs: backoff() },
+      timeoutMs: 1000,
+    })
+    expect(fromSrc).toEqual([])
+
+    // The spies see the package's own timer, so the check above can fail.
+    const handle = lineup.add({ run: () => undefined })
+    await handle.done
+    expect(fromSrc).toContain('setTimeout')
   })
 })

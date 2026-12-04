@@ -1,6 +1,8 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type {
+  BackoffOptions,
   CancelResult,
+  CloseOptions,
   GroupHandle,
   GroupOptions,
   GroupOutcome,
@@ -10,6 +12,7 @@ import type {
   LineupListener,
   LineupOptions,
   Outcome,
+  RetryPolicy,
   TaskContext,
   TaskHandle,
   TaskSnapshot,
@@ -22,7 +25,9 @@ import type * as T from '../src/types.js'
 // package's export list fails the type check.
 describe('exported types', () => {
   it('are the definitions in types.ts', () => {
+    expectTypeOf<BackoffOptions>().toEqualTypeOf<T.BackoffOptions>()
     expectTypeOf<CancelResult>().toEqualTypeOf<T.CancelResult>()
+    expectTypeOf<CloseOptions>().toEqualTypeOf<T.CloseOptions>()
     expectTypeOf<GroupHandle>().toEqualTypeOf<T.GroupHandle>()
     expectTypeOf<GroupOptions>().toEqualTypeOf<T.GroupOptions>()
     expectTypeOf<GroupOutcome>().toEqualTypeOf<T.GroupOutcome>()
@@ -38,6 +43,7 @@ describe('exported types', () => {
     >()
     expectTypeOf<LineupOptions>().toEqualTypeOf<T.LineupOptions>()
     expectTypeOf<Outcome<number>>().toEqualTypeOf<T.Outcome<number>>()
+    expectTypeOf<RetryPolicy>().toEqualTypeOf<T.RetryPolicy>()
     expectTypeOf<TaskContext<number>>().toEqualTypeOf<T.TaskContext<number>>()
     expectTypeOf<TaskHandle<number>>().toEqualTypeOf<T.TaskHandle<number>>()
     expectTypeOf<TaskSnapshot<number, string>>().toEqualTypeOf<
