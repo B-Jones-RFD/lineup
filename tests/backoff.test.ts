@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { backoff } from '../src/index.js'
 import type { BackoffOptions } from '../src/index.js'
@@ -91,8 +91,8 @@ describe('backoff properties', () => {
   })
   const attempt = fc.integer({ min: 1, max: 100 })
 
-  it('gives a delay between 0 and the capped exponential value', () => {
-    fc.assert(
+  it('gives a delay between 0 and the capped exponential value', async () => {
+    await fc.assert(
       fc.property(options, attempt, (opts, n) => {
         const bound = Math.min(
           opts.maxMs,
@@ -105,8 +105,8 @@ describe('backoff properties', () => {
     )
   })
 
-  it('never shrinks as the attempt grows, without jitter', () => {
-    fc.assert(
+  it('never shrinks as the attempt grows, without jitter', async () => {
+    await fc.assert(
       fc.property(options, attempt, attempt, (opts, a, b) => {
         const delay = backoff({ ...opts, jitter: false })
         const [low, high] = a <= b ? [a, b] : [b, a]
