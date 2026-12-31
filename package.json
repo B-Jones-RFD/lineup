@@ -22,7 +22,6 @@
     "build": "tsdown",
     "lint": "tsc -p . && tsc -p tests && tsc -p examples",
     "ci": "pnpm run lint && pnpm run test && pnpm run build && pnpm run check:package && pnpm run check:types-floor",
-    "release": "pnpm run build && changeset publish",
     "check:package": "publint && pnpm pack --out node_modules/.cache/attw/package.tgz && attw node_modules/.cache/attw/package.tgz --profile esm-only",
     "check:types-floor": "node node_modules/typescript-floor/bin/tsc -p tests/floor",
     "docs": "typedoc",

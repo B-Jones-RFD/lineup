@@ -5,44 +5,100 @@ on:
     branches:
       - 'main'
 
+# One run at a time. A run waiting for approval holds later ones back until it is
+# approved or rejected.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+# Each job asks for only what it needs.
+permissions: {}
 
+# Third-party actions here are pinned to a commit, because a hijacked tag in this
+# workflow could reach npm. Dependabot updates the commit and the version comment.
 jobs:
-  publish:
-    name: Publish
+  # Decides what a push needs: `version` when changesets are pending, `publish`
+  # when the version in package.json is not on npm, otherwise `none`.
+  plan:
+    name: Plan
     runs-on: ubuntu-latest
-    # Approval gate: every run waits for Chris. The repository has an environment
-    # named `npm` with Chris as required reviewer, and the npm trusted publisher
-    # names the same environment.
-    environment: npm
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      publish-plan-artifact-id: ${{ steps.select.outputs.publish-plan-artifact-id }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm and Node.js
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@24
+          install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Select mode
+        id: select
+        uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+
+  # Opens or updates the release pull request.
+  version:
+    name: Update release pull request
+    needs: plan
+    if: needs.plan.outputs.mode == 'version'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      # Installs pnpm (the version in package.json devEngines) and Node, and
-      # caches the pnpm store. pnpm 11 publishes natively, without the npm CLI,
-      # and does the OIDC exchange for npm Trusted Publishing itself, so there is
-      # no NPM_TOKEN and no npm upgrade step.
       - name: Set up pnpm and Node.js
-        uses: pnpm/setup@v3
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@24
-          cache: true
           install: false
 
-      - name: Display tool versions
-        run: |
-          node --version
-          pnpm --version
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Create or update the release pull request
+        uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          commit-message: 'chore: release packages'
+          pr-title: 'chore: release packages'
+
+  # Tests and builds the package, and packs the tarball that `publish` sends to
+  # npm. The build tools run here, without the right to publish.
+  pack:
+    name: Test, build and pack
+    needs: plan
+    if: needs.plan.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm and Node.js
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@24
+          install: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -53,12 +109,46 @@ jobs:
       - name: Test
         run: pnpm run test
 
-      - name: Create Release Pull Request or Publish
-        id: changesets
-        uses: changesets/action@v2.2.0
+      - name: Build
+        run: pnpm run build
+
+      - name: Pack
+        id: pack
+        uses: changesets/action/pack@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
-          publish-script: pnpm run release
-          commit-message: 'chore: release packages'
-          pr-title: 'chore: release packages'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          publish-plan-artifact-id: ${{ needs.plan.outputs.publish-plan-artifact-id }}
+
+  # Publishes the packed tarball, tags it and creates the GitHub release.
+  publish:
+    name: Publish
+    needs: pack
+    runs-on: ubuntu-latest
+    # Approval gate: a release waits for Chris. The repository has an environment
+    # named `npm` with Chris as required reviewer, open to `main` only, and the
+    # npm trusted publisher names the same environment.
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write # npm Trusted Publishing; only this job may ask for it
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # pnpm 11 does the OIDC exchange for npm Trusted Publishing itself, so there
+      # is no NPM_TOKEN and no npm upgrade step.
+      - name: Set up pnpm and Node.js
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@24
+          install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Publish
+        uses: changesets/action/publish@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}

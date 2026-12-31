@@ -65,3 +65,16 @@ jobs:
 
       - name: Run browser tests
         run: pnpm run test:browser
+
+  # The one check the ruleset on main requires, so the jobs above can change
+  # without touching the repository's settings.
+  ci-passed:
+    name: CI passed
+    needs: [build, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that every job passed
+        env:
+          PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+        run: test "$PASSED" = "true"
