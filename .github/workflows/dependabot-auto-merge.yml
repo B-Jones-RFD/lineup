@@ -19,10 +19,14 @@ jobs:
 
       # Development dependencies only, minor and patch only. Everything else
       # (majors, runtime dependencies, GitHub Actions) waits for a person.
+      # `indirect` is a dependency of a dependency, which a security update can
+      # raise on its own. The packages have no third-party runtime dependencies,
+      # so those are all development tools too.
       - name: Merge when CI passes
         if: >-
           steps.update.outputs.package-ecosystem == 'npm_and_yarn' &&
-          steps.update.outputs.dependency-type == 'direct:development' &&
+          (steps.update.outputs.dependency-type == 'direct:development' ||
+          steps.update.outputs.dependency-type == 'indirect') &&
           (steps.update.outputs.update-type == 'version-update:semver-minor' ||
           steps.update.outputs.update-type == 'version-update:semver-patch')
         env:
