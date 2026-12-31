@@ -1,0 +1,40 @@
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    name: Auto-merge
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      # Fails unless every commit is a verified one from Dependabot.
+      - name: Read the update
+        id: update
+        uses: dependabot/fetch-metadata@v3
+
+      # Development dependencies only, minor and patch only. Everything else
+      # (majors, runtime dependencies, GitHub Actions) waits for a person.
+      - name: Merge when CI passes
+        if: >-
+          steps.update.outputs.package-ecosystem == 'npm_and_yarn' &&
+          steps.update.outputs.dependency-type == 'direct:development' &&
+          (steps.update.outputs.update-type == 'version-update:semver-minor' ||
+          steps.update.outputs.update-type == 'version-update:semver-patch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          # With no required checks, --auto would merge at once without waiting for CI.
+          required=$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/$BASE" \
+            --jq 'any(.[]; .type == "required_status_checks")')
+          if [ "$required" != "true" ]; then
+            echo "::error::$BASE has no required status checks, so this was not set to merge."
+            exit 1
+          fi
+          gh pr merge --auto --merge "$PR_URL"

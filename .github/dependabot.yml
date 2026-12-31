@@ -4,13 +4,19 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Matches minimumReleaseAge in pnpm-workspace.yaml, so no pull request asks
-    # for a version pnpm would refuse to install.
+    # Minor and patch updates merge themselves once CI passes, so give a bad or
+    # malicious release a week to be caught. Security updates are not delayed.
     cooldown:
-      default-days: 1
+      default-days: 7
     groups:
+      # Merged by dependabot-auto-merge.yml.
       dev-dependencies:
         dependency-type: development
+        update-types: [minor, patch]
+      # Kept apart so that a major never holds up the group above.
+      dev-dependencies-major:
+        dependency-type: development
+        update-types: [major]
     ignore:
       # @types/node should track the lowest supported Node major (see "engines").
       - dependency-name: '@types/node'
@@ -24,4 +30,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
